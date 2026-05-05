@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PharmaChain Platform</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      .gm-style .gm-style-iw-c { background: #111827 !important; color: #e2e8f0 !important; border-radius: 12px !important; }
+      .gm-style .gm-style-iw-d { overflow: hidden !important; }
+      .gm-style .gm-style-iw-tc::after { background: #111827 !important; }
+      .gm-style button.gm-ui-hover-effect { filter: invert(1); }
+      .light-iw .gm-style-iw-c { background: #ffffff !important; color: #1a202c !important; }
+      .light-iw .gm-style-iw-tc::after { background: #ffffff !important; }
+      .pharma-searchbox { box-sizing: border-box; border: 1px solid rgba(99,179,237,0.3); border-radius: 10px; width: 280px; padding: 10px 14px; font-family: 'Sora', sans-serif; font-size: 13px; outline: none; background: #111827; color: #e2e8f0; margin: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+      .pharma-searchbox-light { background: #ffffff; color: #1a202c; border-color: rgba(0,100,200,0.2); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useContext, createContext, useCallback } = React;
+
+        const GOOGLE_MAPS_API_KEY = 'YOUR_GOOGLE_MAPS_API_KEY';
+
+        const ThemeCtx = createContext();
+        const AppCtx = createContext();
+
+        const BRANCHES = [
+          { id: 1, name: "Connaught Place", city: "Delhi", manager: "Dr. Rajan Mehta", lat: 28.63, lng: 77.22 },
+          { id: 2, name: "Bandra West", city: "Mumbai", manager: "Dr. Priya Shah", lat: 19.05, lng: 72.83 },
+          { id: 3, name: "Koramangala", city: "Bengaluru", manager: "Dr. Suresh Kumar", lat: 12.93, lng: 77.62 },
+          { id: 4, name: "Salt Lake", city: "Kolkata", manager: "Dr. Anjali Das", lat: 22.57, lng: 88.41 },
+          { id: 5, name: "T. Nagar", city: "Chennai", manager: "Dr. Karthik Raj", lat: 13.04, lng: 80.23 },
+        ];
+
+        const DRUGS = [
+          { id:1, name:"Paracetamol 500mg", category:"Analgesic", manufacturer:"Sun Pharma", unit:"Strip/10", price:22 },
+          { id:2, name:"Insulin Glargine 100U", category:"Antidiabetic", manufacturer:"Novo Nordisk", unit:"Vial", price:1250 },
+          { id:3, name:"Amoxicillin 500mg", category:"Antibiotic", manufacturer:"Cipla", unit:"Strip/10", price:68 },
+          { id:4, name:"Atorvastatin 20mg", category:"Cardiovascular", manufacturer:"Pfizer", unit:"Strip/10", price:145 },
+          { id:5, name:"Metformin 500mg", category:"Antidiabetic", manufacturer:"Dr. Reddy's", unit:"Strip/15", price:35 },
+          { id:6, name:"Omeprazole 20mg", category:"GI", manufacturer:"Zydus", unit:"Strip/10", price:55 },
+          { id:7, name:"Azithromycin 500mg", category:"Antibiotic", manufacturer:"Lupin", unit:"Strip/3", price:95 },
+          { id:8, name:"Amlodipine 5mg", category:"Cardiovascular", manufacturer:"Torrent", unit:"Strip/10", price:48 },
+          { id:9, name:"Pantoprazole 40mg", category:"GI", manufacturer:"Alkem", unit:"Strip/10", price:72 },
+          { id:10, name:"Cetirizine 10mg", category:"Antihistamine", manufacturer:"GSK", unit:"Strip/10", price:28 },
+          { id:11, name:"Dolo 650mg", category:"Analgesic", manufacturer:"Micro Labs", unit:"Strip/15", price:30 },
+          { id:12, name:"Losartan 50mg", category:"Cardiovascular", manufacturer:"Mankind", unit:"Strip/15", price:88 },
+          { id:13, name:"Vitamin D3 60K", category:"Supplement", manufacturer:"Eris", unit:"Capsule", price:12 },
+          { id:14, name:"Montelukast 10mg", category:"Respiratory", manufacturer:"Ipca", unit:"Strip/10", price:115 },
+          { id:15, name:"Rabeprazole 20mg", category:"GI", manufacturer:"Emcure", unit:"Strip/10", price:65 },
+        ];
+
+        function genExpiry(monthsAhead) {
+          const d = new Date();
+          d.setMonth(d.getMonth() + monthsAhead);
+          return d.toISOString().split("T")[0];
+        }
+
+        function genStock() {
+          const inventory = [];
+          BRANCHES.forEach(branch => {
+            DRUGS.forEach(drug => {
+              const qty = Math.floor(Math.random() * 500) + 20;
+              const monthsAhead = Math.floor(Math.random() * 18) + 1;
+              inventory.push({
+                id: `${branch.id}-${drug.id}`,
+                branchId: branch.id,
+                branchName: branch.name,
+                drugId: drug.id,
+                drugName: drug.name,
+                category: drug.category,
+                manufacturer: drug.manufacturer,
+                quantity: qty,
+                unit: drug.unit,
+                price: drug.price,
+                expiry: genExpiry(monthsAhead),
+                batchNo: `BN${Math.floor(Math.random()*90000)+10000}`,
+                reorderLevel: 50,
+                consumed30d: Math.floor(Math.random() * 200) + 10,
+              });
+            });
+          });
+          return inventory;
+        }
+
+        const INITIAL_STOCK = genStock();
+
+        const AI_RECOMMENDATIONS = [
+          { id:1, from:"Connaught Place", to:"T. Nagar", drug:"Insulin Glargine 100U", qty:80, reason:"Surplus (240 units, expires in 2 months) → Shortage risk 73% in Chennai", savings:100000, urgency:"high" },
+          { id:2, from:"Bandra West", to:"Koramangala", drug:"Paracetamol 500mg", qty:300, reason:"Near-expiry (45 days) surplus → Predicted shortage Bengaluru flu season", savings:6600, urgency:"medium" },
+          { id:3, from:"Salt Lake", to:"Connaught Place", drug:"Azithromycin 500mg", qty:120, reason:"Excess 380 units 60-day expiry → Kolkata demand declining, Delhi spiking", savings:11400, urgency:"high" },
+          { id:4, from:"T. Nagar", to:"Bandra West", drug:"Atorvastatin 20mg", qty:200, reason:"Seasonal pattern analysis → Mumbai cardiac cases +28% next quarter", savings:29000, urgency:"low" },
+          { id:5, from:"Koramangala", to:"Salt Lake", drug:"Metformin 500mg", qty:450, reason:"Excess stock 90 days expiry → Kolkata diabetic population growth trend", savings:15750, urgency:"medium" },
+        ];
+
+        const MARKETPLACE_LISTINGS = [
+          { id:1, drug:"Paracetamol 500mg", qty:500, price:18, mrp:22, seller:"Delhi Central Pharma", expiry:genExpiry(2), verified:true, urgent:false, bids:3 },
+          { id:2, drug:"Insulin Glargine 100U", qty:120, price:980, mrp:1250, seller:"Mumbai Med Supplies", expiry:genExpiry(1), verified:true, urgent:true, bids:7 },
+          { id:3, drug:"Amoxicillin 500mg", qty:800, price:52, mrp:68, seller:"Bengaluru Pharma Hub", expiry:genExpiry(3), verified:true, urgent:false, bids:2 },
+          { id:4, drug:"Azithromycin 500mg", qty:200, price:78, mrp:95, seller:"Chennai Drug Corp", expiry:genExpiry(2), verified:false, urgent:true, bids:5 },
+          { id:5, drug:"Atorvastatin 20mg", qty:350, price:110, mrp:145, seller:"Kolkata Meds Ltd", expiry:genExpiry(4), verified:true, urgent:false, bids:1 },
+          { id:6, drug:"Metformin 500mg", qty:600, price:28, mrp:35, seller:"Hyderabad Pharma", expiry:genExpiry(3), verified:true, urgent:false, bids:4 },
+        ];
+
+        const FORECAST_DATA = [
+          { drug:"Insulin Glargine 100U", risk:"Shortage", probability:73, branch:"Chennai", action:"Urgent Transfer", days:7 },
+          { drug:"Azithromycin 500mg", risk:"Shortage", probability:61, branch:"Delhi", action:"Procurement", days:14 },
+          { drug:"Paracetamol 500mg", risk:"Expiry Waste", probability:84, branch:"Mumbai", action:"Redistribute", days:45 },
+          { drug:"Amoxicillin 500mg", risk:"Shortage", probability:49, branch:"Kolkata", action:"Monitor", days:21 },
+          { drug:"Atorvastatin 20mg", risk:"Surplus", probability:67, branch:"Chennai", action:"List on Market", days:30 },
+        ];
+
+        const VENDORS = [
+          { id:1, name:"Sun Pharma", rating:4.8, onTime:96, orders:142, compliance:"AAA", lastAudit:"2024-11-15" },
+          { id:2, name:"Cipla Ltd", rating:4.7, onTime:94, orders:118, compliance:"AA+", lastAudit:"2024-10-22" },
+          { id:3, name:"Dr. Reddy's", rating:4.6, onTime:91, orders:98, compliance:"AA", lastAudit:"2024-12-01" },
+          { id:4, name:"Lupin Pharma", rating:4.5, onTime:89, orders:76, compliance:"AA", lastAudit:"2024-09-30" },
+          { id:5, name:"Zydus Cadila", rating:4.3, onTime:85, orders:54, compliance:"A+", lastAudit:"2024-11-08" },
+        ];
+
+        // ─── GOOGLE MAPS LOADER ───────────────────────────────────────────────────────
+        let mapsLoadPromise = null;
+        function loadGoogleMaps() {
+          if (window.google && window.google.maps) return Promise.resolve(window.google.maps);
+          if (mapsLoadPromise) return mapsLoadPromise;
+          mapsLoadPromise = new Promise((resolve, reject) => {
+            const callbackName = '__pharmaGMapsCallback__';
+            window[callbackName] = () => resolve(window.google.maps);
+            const script = document.createElement('script');
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places,visualization&callback=${callbackName}&v=3.55`;
+            script.async = true;
+            script.defer = true;
+            script.onerror = () => reject(new Error('Google Maps failed to load'));
+            document.head.appendChild(script);
+          });
+          return mapsLoadPromise;
+        }
+
+        const DARK_MAP_STYLE = [
+          { elementType:"geometry", stylers:[{color:"#0a0f1e"}] },
+          { elementType:"labels.text.stroke", stylers:[{color:"#0a0f1e"}] },
+          { elementType:"labels.text.fill", stylers:[{color:"#64748b"}] },
+          { featureType:"administrative.locality", elementType:"labels.text.fill", stylers:[{color:"#94a3b8"}] },
+          { featureType:"poi", elementType:"labels.text.fill", stylers:[{color:"#475569"}] },
+          { featureType:"poi.park", elementType:"geometry", stylers:[{color:"#0f1f35"}] },
+          { featureType:"poi.park", elementType:"labels.text.fill", stylers:[{color:"#334155"}] },
+          { featureType:"road", elementType:"geometry", stylers:[{color:"#1e293b"}] },
+          { featureType:"road", elementType:"geometry.stroke", stylers:[{color:"#0f172a"}] },
+          { featureType:"road", elementType:"labels.text.fill", stylers:[{color:"#475569"}] },
+          { featureType:"road.highway", elementType:"geometry", stylers:[{color:"#1e3a5f"}] },
+          { featureType:"road.highway", elementType:"geometry.stroke", stylers:[{color:"#0c2d4e"}] },
+          { featureType:"road.highway", elementType:"labels.text.fill", stylers:[{color:"#7ea8d4"}] },
+          { featureType:"transit", elementType:"geometry", stylers:[{color:"#0f1f35"}] },
+          { featureType:"transit.station", elementType:"labels.text.fill", stylers:[{color:"#475569"}] },
+          { featureType:"water", elementType:"geometry", stylers:[{color:"#060d1a"}] },
+          { featureType:"water", elementType:"labels.text.fill", stylers:[{color:"#1e3a5f"}] },
+          { featureType:"water", elementType:"labels.text.stroke", stylers:[{color:"#060d1a"}] },
+        ];
+
+        const LIGHT_MAP_STYLE = [
+          { featureType:"water", elementType:"geometry", stylers:[{color:"#dbeafe"}] },
+          { featureType:"landscape", elementType:"geometry", stylers:[{color:"#f8fafc"}] },
+          { featureType:"road", elementType:"geometry", stylers:[{color:"#e2e8f0"}] },
+          { featureType:"road.highway", elementType:"geometry", stylers:[{color:"#bfdbfe"}] },
+          { featureType:"poi.park", elementType:"geometry", stylers:[{color:"#dcfce7"}] },
+          { elementType:"labels.text.fill", stylers:[{color:"#374151"}] },
+          { elementType:"labels.text.stroke", stylers:[{color:"#f8fafc"}] },
+        ];
+
+        // ─── ICONS ────────────────────────────────────────────────────────────────────
+        const Icon = ({ name, size = 16, color = "currentColor" }) => {
+          const icons = {
+            dashboard: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>,
+            inventory: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
+            transfer: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>,
+            market: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+            analytics: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+            ai: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+            settings: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 0-14.14 0M4.93 19.07a10 10 0 0 0 14.14 0M19.07 19.07a10 10 0 0 0 0-14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>,
+            alert: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
+            sun: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>,
+            moon: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>,
+            bell: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
+            logout: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
+            vendor: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+            check: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>,
+            x: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+            scan: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="3" y1="12" x2="21" y2="12"/></svg>,
+            download: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
+            trending: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>,
+            pill: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/></svg>,
+            filter: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>,
+            search: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+            arrow: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
+            home: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+            globe: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
+            shield: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+            mappin: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>,
+            layers: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>,
+            navigation: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>,
+          };
+          return icons[name] || null;
+        };
+
+        // ─── MAIN APP ─────────────────────────────────────────────────────────────────
+        function PharmaChain() {
+          const [dark, setDark] = useState(true);
+          const [page, setPage] = useState("landing");
+          const [user, setUser] = useState(null);
+          const [stock, setStock] = useState(INITIAL_STOCK);
+          const [notifications, setNotifications] = useState([
+            { id:1, msg:"Critical: Insulin shortage risk at T.Nagar — 73%", type:"alert", time:"2m ago", read:false },
+            { id:2, msg:"Transfer completed: 200 Paracetamol → Koramangala", type:"success", time:"15m ago", read:false },
+            { id:3, msg:"New marketplace bid: ₹980 for Insulin Glargine", type:"info", time:"32m ago", read:true },
+            { id:4, msg:"Expiry alert: 340 units Amoxicillin expiring in 30 days", type:"warning", time:"1h ago", read:true },
+          ]);
+          const [activeTransfer, setActiveTransfer] = useState(null);
+          const [transferring, setTransferring] = useState(false);
+          const [showNotif, setShowNotif] = useState(false);
+          const [mapsBranchFilter, setMapsBranchFilter] = useState(null);
+
+          const theme = {
+            dark,
+            bg: dark ? "#0a0f1e" : "#f0f4f8",
+            surface: dark ? "#111827" : "#ffffff",
+            surface2: dark ? "#1a2235" : "#f8fafc",
+            border: dark ? "rgba(99,179,237,0.12)" : "rgba(0,100,200,0.12)",
+            text: dark ? "#e2e8f0" : "#1a202c",
+            textMuted: dark ? "#64748b" : "#64748b",
+            accent: "#0ea5e9",
+            accentGlow: dark ? "rgba(14,165,233,0.15)" : "rgba(14,165,233,0.08)",
+            success: "#10b981",
+            warning: "#f59e0b",
+            danger: "#ef4444",
+            purple: "#8b5cf6",
+          };
+
+          const addNotification = (msg, type = "info") => {
+            setNotifications(prev => [{ id: Date.now(), msg, type, time: "just now", read: false }, ...prev]);
+          };
+
+          const executeTransfer = (rec) => {
+            setTransferring(true);
+            setActiveTransfer(rec);
+            setTimeout(() => {
+              setStock(prev => prev.map(item => {
+                if (item.branchName === rec.from && item.drugName === rec.drug) return { ...item, quantity: Math.max(0, item.quantity - rec.qty) };
+                if (item.branchName === rec.to && item.drugName === rec.drug) return { ...item, quantity: item.quantity + rec.qty };
+                return item;
+              }));
+              addNotification(`Transfer completed: ${rec.qty} × ${rec.drug} from ${rec.from} → ${rec.to}`, "success");
+              setTransferring(false);
+              setActiveTransfer(null);
+            }, 2500);
+          };
+
+          const goToInventoryForBranch = (branchId) => {
+            setMapsBranchFilter(branchId);
+            setPage("inventory");
+          };
+
+          const appCtxValue = { stock, setStock, user, setUser, notifications, setNotifications, addNotification, theme, dark, setDark, executeTransfer, activeTransfer, transferring, setPage, showNotif, setShowNotif, mapsBranchFilter, setMapsBranchFilter, goToInventoryForBranch };
+
+          const styles = {
+            app: { fontFamily: "'Sora', 'Inter', system-ui, sans-serif", background: theme.bg, minHeight: "100vh", color: theme.text, transition: "background 0.3s, color 0.3s" },
+          };
+
+          if (page === "landing") return (
+            <AppCtx.Provider value={appCtxValue}>
+              <ThemeCtx.Provider value={theme}>
+                <div style={styles.app}><LandingPage onLogin={() => setPage("login")} /></div>
+              </ThemeCtx.Provider>
+            </AppCtx.Provider>
+          );
+          if (page === "login") return (
+            <AppCtx.Provider value={appCtxValue}>
+              <ThemeCtx.Provider value={theme}>
+                <div style={styles.app}><LoginPage onSuccess={(u) => { setUser(u); setPage("dashboard"); }} onBack={() => setPage("landing")} /></div>
+              </ThemeCtx.Provider>
+            </AppCtx.Provider>
+          );
+          return (
+            <AppCtx.Provider value={appCtxValue}>
+              <ThemeCtx.Provider value={theme}>
+                <div style={styles.app}>
+                  <MainApp page={page} setPage={setPage} />
+                </div>
+              </ThemeCtx.Provider>
+            </AppCtx.Provider>
+          );
+        }
+
+        // ─── LANDING PAGE ─────────────────────────────────────────────────────────────
+        function LandingPage({ onLogin }) {
+          const theme = React.useContext(ThemeCtx);
+          const { dark, setDark } = React.useContext(AppCtx);
+
+          const stats = [
+            { val: "₹18,000 Cr", label: "Lost annually to drug expiry in India" },
+            { val: "34%", label: "Medicines waste due to poor redistribution" },
+            { val: "2.1M", label: "Patients affected by supply gaps yearly" },
+            { val: "68%", label: "Distributors with no real-time visibility" },
+          ];
+
+          const features = [
+            { icon: "dashboard", title: "Unified Control Center", desc: "Real-time visibility across all branches in a single command-grade dashboard." },
+            { icon: "ai", title: "AI Predictive Engine", desc: "ML-powered demand forecasting cuts waste by 40% and prevents stockouts 7 days ahead." },
+            { icon: "transfer", title: "Smart Redistribution", desc: "Automated transfer recommendations turn near-expiry surplus into revenue assets." },
+            { icon: "market", title: "B2B Pharma Marketplace", desc: "Dynamic exchange platform connecting surplus holders with urgent buyers nationwide." },
+            { icon: "globe", title: "Live Branch Maps", desc: "Interactive geo-intelligence layer with heatmaps, clustering, and real-time stock overlays." },
+            { icon: "shield", title: "Enterprise Security", desc: "OAuth 2.0, Cloudflare WAF, DigiLocker KYC, end-to-end encryption at rest and transit." },
+          ];
+
+          const plans = [
+            { name: "Starter", price: "₹4,999", per: "/mo", branches: "1–3 Branches", features: ["Inventory Management", "Basic Alerts", "Email Reports", "5 Users"], popular: false },
+            { name: "Growth", price: "₹14,999", per: "/mo", branches: "4–15 Branches", features: ["AI Forecasting", "Smart Transfers", "Marketplace Access", "50 Users", "API Access"], popular: true },
+            { name: "Enterprise", price: "Custom", per: "", branches: "Unlimited Branches", features: ["White Label", "Dedicated AI Model", "SLA 99.99%", "Unlimited Users", "On-premise option"], popular: false },
+          ];
+
+          const s = {
+            nav: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "1.25rem 2rem", borderBottom: `1px solid ${theme.border}`, background: theme.surface, position: "sticky", top: 0, zIndex: 100 },
+            logo: { display: "flex", alignItems: "center", gap: 10, fontWeight: 700, fontSize: 20, color: theme.accent },
+            hero: { padding: "5rem 2rem 4rem", textAlign: "center", background: dark ? "radial-gradient(ellipse 80% 60% at 50% 0%, rgba(14,165,233,0.08) 0%, transparent 70%)" : "radial-gradient(ellipse 80% 60% at 50% 0%, rgba(14,165,233,0.05) 0%, transparent 70%)" },
+            badge: { display: "inline-flex", alignItems: "center", gap: 6, background: theme.accentGlow, border: `1px solid rgba(14,165,233,0.3)`, borderRadius: 20, padding: "5px 14px", fontSize: 12, color: theme.accent, fontWeight: 500, marginBottom: "1.5rem" },
+            h1: { fontSize: "clamp(2rem, 5vw, 3.5rem)", fontWeight: 700, lineHeight: 1.1, marginBottom: "1.25rem", letterSpacing: -1, color: theme.text },
+            sub: { fontSize: "clamp(1rem, 2vw, 1.2rem)", color: theme.textMuted, maxWidth: 620, margin: "0 auto 2.5rem", lineHeight: 1.7 },
+            btnPrimary: { background: "linear-gradient(135deg, #0ea5e9, #6366f1)", color: "#fff", border: "none", borderRadius: 10, padding: "14px 32px", fontSize: 16, fontWeight: 600, cursor: "pointer" },
+            btnSecondary: { background: "transparent", color: theme.text, border: `1px solid ${theme.border}`, borderRadius: 10, padding: "14px 32px", fontSize: 16, cursor: "pointer" },
+            statsGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 16, padding: "2.5rem 2rem", maxWidth: 1000, margin: "0 auto" },
+            statCard: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 14, padding: "1.5rem", textAlign: "center" },
+            statVal: { fontSize: "2rem", fontWeight: 700, color: theme.danger, letterSpacing: -1 },
+            statLabel: { fontSize: 13, color: theme.textMuted, marginTop: 6, lineHeight: 1.4 },
+            section: { padding: "4rem 2rem", maxWidth: 1100, margin: "0 auto" },
+            sectionTitle: { fontSize: "1.75rem", fontWeight: 700, textAlign: "center", marginBottom: "0.5rem", letterSpacing: -0.5 },
+            sectionSub: { color: theme.textMuted, textAlign: "center", marginBottom: "3rem", fontSize: 15 },
+            featureGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 20 },
+            featureCard: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.75rem" },
+            iconBox: { width: 44, height: 44, borderRadius: 12, background: theme.accentGlow, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "1rem", border: `1px solid rgba(14,165,233,0.2)` },
+            pricingGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 24, maxWidth: 900, margin: "0 auto" },
+            priceCard: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 20, padding: "2rem", textAlign: "center", position: "relative" },
+            footer: { padding: "2rem", borderTop: `1px solid ${theme.border}`, textAlign: "center", color: theme.textMuted, fontSize: 13 },
+          };
+
+          return (
+            <div>
+              <nav style={s.nav}>
+                <div style={s.logo}><Icon name="pill" size={24} color={theme.accent} /> PharmaChain</div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <button onClick={() => setDark(!dark)} style={{ background: "none", border: `1px solid ${theme.border}`, borderRadius: 8, padding: "6px 10px", cursor: "pointer", color: theme.text }}>
+                    <Icon name={dark ? "sun" : "moon"} size={16} color={theme.text} />
+                  </button>
+                  <button onClick={onLogin} style={{ ...s.btnPrimary, padding: "10px 24px", fontSize: 14 }}>Launch Platform →</button>
+                </div>
+              </nav>
+              <div style={s.hero}>
+                <div style={s.badge}><Icon name="ai" size={12} color={theme.accent} /> AI-Powered Predictive Logistics for India's Pharma Supply Chain</div>
+                <h1 style={s.h1}>Turn Expiring Medicine<br /><span style={{ background: "linear-gradient(135deg,#0ea5e9,#8b5cf6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>into Revenue Assets</span></h1>
+                <p style={s.sub}>The only platform that treats all your branches as one virtual warehouse — preventing ₹18,000 Cr in annual drug expiry losses through real-time redistribution, AI demand forecasting, and a live B2B marketplace.</p>
+                <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+                  <button style={s.btnPrimary} onClick={onLogin}>Start Free Trial — No Credit Card</button>
+                  <button style={s.btnSecondary}>Watch 3-min Demo</button>
+                </div>
+              </div>
+              <div style={{ background: dark ? "rgba(14,165,233,0.04)" : "rgba(14,165,233,0.03)", borderTop: `1px solid ${theme.border}`, borderBottom: `1px solid ${theme.border}` }}>
+                <div style={s.statsGrid}>
+                  {stats.map((st, i) => (
+                    <div key={i} style={s.statCard}>
+                      <div style={s.statVal}>{st.val}</div>
+                      <div style={s.statLabel}>{st.label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={s.section}>
+                <h2 style={s.sectionTitle}>Everything you need to fix the supply chain</h2>
+                <p style={s.sectionSub}>6 core modules working in concert to eliminate waste and maximize fulfillment</p>
+                <div style={s.featureGrid}>
+                  {features.map((f, i) => (
+                    <div key={i} style={s.featureCard}>
+                      <div style={s.iconBox}><Icon name={f.icon} size={20} color={theme.accent} /></div>
+                      <div style={{ fontWeight: 600, marginBottom: 8, fontSize: 15 }}>{f.title}</div>
+                      <div style={{ fontSize: 13, color: theme.textMuted, lineHeight: 1.6 }}>{f.desc}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ ...s.section, textAlign: "center" }}>
+                <h2 style={s.sectionTitle}>Simple, Transparent Pricing</h2>
+                <p style={s.sectionSub}>Scale from 1 branch to a national network — pay only for what you use</p>
+                <div style={s.pricingGrid}>
+                  {plans.map((p, i) => (
+                    <div key={i} style={{ ...s.priceCard, ...(p.popular ? { border: `2px solid ${theme.accent}` } : {}) }}>
+                      {p.popular && <div style={{ position: "absolute", top: -14, left: "50%", transform: "translateX(-50%)", background: theme.accent, color: "#fff", fontSize: 11, fontWeight: 600, padding: "4px 16px", borderRadius: 20 }}>MOST POPULAR</div>}
+                      <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>{p.name}</div>
+                      <div style={{ fontSize: 13, color: theme.textMuted, marginBottom: "1rem" }}>{p.branches}</div>
+                      <div style={{ fontSize: "2.5rem", fontWeight: 700, color: theme.accent, letterSpacing: -1 }}>{p.price}<span style={{ fontSize: 14, color: theme.textMuted }}>{p.per}</span></div>
+                      <div style={{ margin: "1.5rem 0", display: "flex", flexDirection: "column", gap: 10 }}>
+                        {p.features.map((f, j) => (
+                          <div key={j} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                            <Icon name="check" size={14} color={theme.success} />{f}
+                          </div>
+                        ))}
+                      </div>
+                      <button onClick={onLogin} style={{ width: "100%", background: p.popular ? "linear-gradient(135deg,#0ea5e9,#6366f1)" : theme.surface2, color: p.popular ? "#fff" : theme.text, border: p.popular ? "none" : `1px solid ${theme.border}`, borderRadius: 10, padding: "12px", cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Get Started</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <footer style={s.footer}>
+                <div style={{ marginBottom: 8, display: "flex", justifyContent: "center", gap: 8, alignItems: "center" }}>
+                  <Icon name="pill" size={16} color={theme.accent} />
+                  <strong style={{ color: theme.accent }}>PharmaChain</strong>
+                  <span>|</span> Drug Supply Chain Transparency & Redistribution Platform
+                </div>
+                <div>© 2025 PharmaChain Technologies Pvt. Ltd. | CDSCO Compliant | ISO 27001 Certified | Made in India 🇮🇳</div>
+              </footer>
+            </div>
+          );
+        }
+
+        // ─── LOGIN PAGE ───────────────────────────────────────────────────────────────
+        function LoginPage({ onSuccess, onBack }) {
+          const theme = React.useContext(ThemeCtx);
+          const [role, setRole] = useState("admin");
+          const [loading, setLoading] = useState(false);
+          const [email, setEmail] = useState("admin@pharmachain.in");
+          const [pass, setPass] = useState("demo@2025");
+
+          const handleLogin = () => {
+            setLoading(true);
+            setTimeout(() => { onSuccess({ name: role === "admin" ? "Dr. Rajan Mehta" : "Pharmacist Priya", role, email }); }, 1800);
+          };
+
+          const s = {
+            wrap: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem", background: `radial-gradient(ellipse 60% 70% at 50% 50%, ${theme.accentGlow} 0%, transparent 70%)` },
+            card: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 24, padding: "2.5rem", width: "100%", maxWidth: 440 },
+            input: { width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 10, padding: "12px 16px", fontSize: 14, color: theme.text, outline: "none", boxSizing: "border-box", marginTop: 6 },
+            label: { fontSize: 12, fontWeight: 500, color: theme.textMuted, textTransform: "uppercase", letterSpacing: 0.5 },
+            btn: { width: "100%", background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 12, padding: "14px", fontSize: 15, fontWeight: 600, cursor: "pointer", marginTop: "1.5rem" },
+            roleBtn: (active) => ({ flex: 1, padding: "10px", borderRadius: 8, border: active ? `2px solid ${theme.accent}` : `1px solid ${theme.border}`, background: active ? theme.accentGlow : "transparent", color: active ? theme.accent : theme.textMuted, cursor: "pointer", fontSize: 13, fontWeight: active ? 600 : 400 }),
+            divider: { display: "flex", alignItems: "center", gap: 12, margin: "1.5rem 0", color: theme.textMuted, fontSize: 12 },
+            oauthBtn: { width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 10, padding: "11px", cursor: "pointer", color: theme.text, fontSize: 13, marginBottom: 8 },
+          };
+
+          return (
+            <div style={s.wrap}>
+              <div style={s.card}>
+                <div style={{ textAlign: "center", marginBottom: "2rem" }}>
+                  <div style={{ fontSize: 28, fontWeight: 700, color: theme.accent, marginBottom: 4 }}><Icon name="pill" size={28} color={theme.accent} /> PharmaChain</div>
+                  <div style={{ fontSize: 13, color: theme.textMuted }}>Secure Portal — CDSCO & DigiLocker Ready</div>
+                </div>
+                <div style={{ display: "flex", gap: 8, marginBottom: "1.5rem" }}>
+                  <button style={s.roleBtn(role === "admin")} onClick={() => setRole("admin")}>Admin</button>
+                  <button style={s.roleBtn(role === "pharmacist")} onClick={() => setRole("pharmacist")}>Pharmacist</button>
+                </div>
+                <div style={{ marginBottom: "1rem" }}>
+                  <div style={s.label}>Email</div>
+                  <input style={s.input} value={email} onChange={e => setEmail(e.target.value)} />
+                </div>
+                <div>
+                  <div style={s.label}>Password</div>
+                  <input type="password" style={s.input} value={pass} onChange={e => setPass(e.target.value)} />
+                </div>
+                <button style={s.btn} onClick={handleLogin} disabled={loading}>{loading ? "Authenticating…" : "Sign In Securely →"}</button>
+                <div style={s.divider}>
+                  <div style={{ flex: 1, height: 1, background: theme.border }} />or continue with<div style={{ flex: 1, height: 1, background: theme.border }} />
+                </div>
+                <button style={s.oauthBtn}>🔵 Google Workspace (OAuth 2.0)</button>
+                <button style={s.oauthBtn}>🟢 DigiLocker KYC Verification</button>
+                <div style={{ textAlign: "center", marginTop: "1.25rem", fontSize: 12, color: theme.textMuted }}>
+                  <Icon name="shield" size={12} color={theme.textMuted} /> End-to-end encrypted · HIPAA aligned · Cloudflare WAF protected
+                </div>
+                <button onClick={onBack} style={{ background: "none", border: "none", color: theme.accent, cursor: "pointer", fontSize: 13, display: "block", margin: "1rem auto 0" }}>← Back to homepage</button>
+              </div>
+            </div>
+          );
+        }
+
+        // ─── MAIN APP SHELL ───────────────────────────────────────────────────────────
+        function MainApp({ page, setPage }) {
+          const theme = React.useContext(ThemeCtx);
+          const { dark, setDark, user, notifications, showNotif, setShowNotif } = React.useContext(AppCtx);
+          const unread = notifications.filter(n => !n.read).length;
+
+          const navItems = [
+            { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+            { id: "inventory", label: "Inventory", icon: "inventory" },
+            { id: "transfers", label: "Smart Transfers", icon: "transfer" },
+            { id: "marketplace", label: "Marketplace", icon: "market" },
+            { id: "analytics", label: "Analytics", icon: "analytics" },
+            { id: "maps", label: "Branch Maps", icon: "globe" },
+            { id: "vendors", label: "Vendors", icon: "vendor" },
+            { id: "settings", label: "Settings", icon: "settings" },
+          ];
+
+          const s = {
+            shell: { display: "flex", minHeight: "100vh" },
+            sidebar: { width: 220, background: theme.surface, borderRight: `1px solid ${theme.border}`, display: "flex", flexDirection: "column", position: "sticky", top: 0, height: "100vh", overflowY: "auto", flexShrink: 0 },
+            logo: { padding: "1.25rem 1.25rem 1rem", borderBottom: `1px solid ${theme.border}`, display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 17, color: theme.accent },
+            navItem: (active) => ({ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", margin: "2px 8px", borderRadius: 10, cursor: "pointer", fontSize: 13, fontWeight: active ? 600 : 400, color: active ? theme.accent : theme.textMuted, background: active ? theme.accentGlow : "transparent", border: active ? `1px solid rgba(14,165,233,0.2)` : "1px solid transparent", transition: "all 0.15s" }),
+            main: { flex: 1, overflow: "auto" },
+            topbar: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "1rem 1.5rem", borderBottom: `1px solid ${theme.border}`, background: theme.surface, position: "sticky", top: 0, zIndex: 50 },
+            content: { padding: "1.5rem" },
+          };
+
+          const pageMap = {
+            dashboard: <DashboardPage />,
+            inventory: <InventoryPage />,
+            transfers: <TransfersPage />,
+            marketplace: <MarketplacePage />,
+            analytics: <AnalyticsPage />,
+            maps: <MapsPage />,
+            vendors: <VendorsPage />,
+            settings: <SettingsPage />,
+          };
+
+          return (
+            <div style={s.shell}>
+              <aside style={s.sidebar}>
+                <div style={s.logo}><Icon name="pill" size={22} color={theme.accent} /> PharmaChain</div>
+                <nav style={{ flex: 1, padding: "0.75rem 0" }}>
+                  {navItems.map(item => (
+                    <div key={item.id} style={s.navItem(page === item.id)} onClick={() => setPage(item.id)}>
+                      <Icon name={item.icon} size={16} color={page === item.id ? theme.accent : theme.textMuted} />
+                      {item.label}
+                    </div>
+                  ))}
+                </nav>
+                <div style={{ padding: "1rem", borderTop: `1px solid ${theme.border}` }}>
+                  <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 6 }}>Logged in as</div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{user?.name}</div>
+                  <div style={{ fontSize: 11, color: theme.accent, textTransform: "uppercase", letterSpacing: 0.5 }}>{user?.role}</div>
+                </div>
+              </aside>
+              <div style={s.main}>
+                <div style={s.topbar}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 15 }}>{navItems.find(n => n.id === page)?.label}</div>
+                    <div style={{ fontSize: 12, color: theme.textMuted }}>PharmaChain · {new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</div>
+                  </div>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <button onClick={() => setDark(!dark)} style={{ background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer", color: theme.text }}>
+                      <Icon name={dark ? "sun" : "moon"} size={15} color={theme.text} />
+                    </button>
+                    <div style={{ position: "relative" }}>
+                      <button onClick={() => setShowNotif(!showNotif)} style={{ background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer", position: "relative" }}>
+                        <Icon name="bell" size={15} color={theme.text} />
+                        {unread > 0 && <span style={{ position: "absolute", top: 4, right: 4, width: 7, height: 7, borderRadius: "50%", background: theme.danger, display: "block" }} />}
+                      </button>
+                      {showNotif && <NotifPanel />}
+                    </div>
+                    <button onClick={() => setPage("landing")} style={{ background: "none", border: `1px solid ${theme.border}`, borderRadius: 8, padding: "7px 10px", cursor: "pointer", color: theme.textMuted }}>
+                      <Icon name="logout" size={15} color={theme.textMuted} />
+                    </button>
+                  </div>
+                </div>
+                <div style={page === "maps" ? {} : s.content}>
+                  {pageMap[page] || <DashboardPage />}
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        function NotifPanel() {
+          const theme = React.useContext(ThemeCtx);
+          const { notifications, setNotifications } = React.useContext(AppCtx);
+          const typeColors = { alert: theme.danger, success: theme.success, info: theme.accent, warning: theme.warning };
+          return (
+            <div style={{ position: "absolute", right: 0, top: "calc(100% + 8px)", width: 340, background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.3)", zIndex: 200 }}>
+              <div style={{ padding: "1rem 1.25rem", borderBottom: `1px solid ${theme.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Notifications</div>
+                <button onClick={() => setNotifications(prev => prev.map(n => ({ ...n, read: true })))} style={{ fontSize: 11, color: theme.accent, background: "none", border: "none", cursor: "pointer" }}>Mark all read</button>
+              </div>
+              {notifications.slice(0, 6).map(n => (
+                <div key={n.id} style={{ padding: "0.875rem 1.25rem", borderBottom: `1px solid ${theme.border}`, opacity: n.read ? 0.6 : 1 }}>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <div style={{ width: 8, height: 8, borderRadius: "50%", background: typeColors[n.type], marginTop: 4, flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontSize: 13, lineHeight: 1.5 }}>{n.msg}</div>
+                      <div style={{ fontSize: 11, color: theme.textMuted, marginTop: 4 }}>{n.time}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        }
+
+        // ─── MINI MAP COMPONENT (for Dashboard) ───────────────────────────────────────
+        function MiniMap({ branchSummary, selectedBranch, onSelectBranch }) {
+          const theme = React.useContext(ThemeCtx);
+          const { dark } = React.useContext(AppCtx);
+          const mapRef = useRef(null);
+          const mapInstanceRef = useRef(null);
+          const markersRef = useRef([]);
+          const [mapReady, setMapReady] = useState(false);
+          const [mapError, setMapError] = useState(false);
+
+          useEffect(() => {
+            loadGoogleMaps().then(maps => {
+              if (!mapRef.current) return;
+              const map = new maps.Map(mapRef.current, {
+                center: { lat: 20.5937, lng: 78.9629 },
+                zoom: 5,
+                styles: dark ? DARK_MAP_STYLE : LIGHT_MAP_STYLE,
+                disableDefaultUI: true,
+                zoomControl: true,
+                zoomControlOptions: { position: maps.ControlPosition.RIGHT_BOTTOM },
+                gestureHandling: "cooperative",
+              });
+              mapInstanceRef.current = map;
+
+              BRANCHES.forEach(branch => {
+                const branchInfo = branchSummary.find(b => b.id === branch.id) || {};
+                const isSelected = selectedBranch === branch.id;
+
+                const markerEl = document.createElement('div');
+                markerEl.style.cssText = `
+                  width: 36px; height: 36px;
+                  border-radius: 50% 50% 50% 0;
+                  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+                  border: 2px solid ${isSelected ? '#f59e0b' : '#fff'};
+                  display: flex; align-items: center; justify-content: center;
+                  transform: rotate(-45deg);
+                  box-shadow: 0 4px 12px rgba(14,165,233,0.5);
+                  cursor: pointer;
+                  transition: transform 0.2s, border-color 0.2s;
+                `;
+                const inner = document.createElement('div');
+                inner.style.cssText = 'width:10px;height:10px;border-radius:50%;background:#fff;transform:rotate(45deg);';
+                markerEl.appendChild(inner);
+
+                const infoContent = `
+                  <div style="font-family:'Sora',sans-serif;padding:4px;min-width:200px;background:${dark ? '#111827' : '#fff'};color:${dark ? '#e2e8f0' : '#1a202c'};">
+                    <div style="font-weight:700;font-size:14px;margin-bottom:4px;color:#0ea5e9;">${branch.name}</div>
+                    <div style="font-size:12px;color:${dark ? '#64748b' : '#64748b'};margin-bottom:6px;">${branch.city} · ${branch.manager}</div>
+                    <div style="display:flex;gap:8px;font-size:12px;">
+                      <div style="background:rgba(14,165,233,0.1);padding:4px 8px;border-radius:6px;color:#0ea5e9;font-weight:600;">${(branchInfo.totalUnits || 0).toLocaleString('en-IN')} units</div>
+                      ${branchInfo.expiringItems > 0 ? `<div style="background:rgba(239,68,68,0.1);padding:4px 8px;border-radius:6px;color:#ef4444;font-weight:600;">${branchInfo.expiringItems} expiring</div>` : ''}
+                    </div>
+                  </div>
+                `;
+                const infoWindow = new maps.InfoWindow({ content: infoContent, disableAutoPan: true });
+
+                const advMarker = new maps.marker.AdvancedMarkerElement({
+                  map,
+                  position: { lat: branch.lat, lng: branch.lng },
+                  content: markerEl,
+                  title: branch.name,
+                }).catch ? null : null;
+
+                // Fallback to regular marker
+                const marker = new maps.Marker({
+                  map,
+                  position: { lat: branch.lat, lng: branch.lng },
+                  title: branch.name,
+                  icon: {
+                    path: maps.SymbolPath.CIRCLE,
+                    fillColor: '#0ea5e9',
+                    fillOpacity: 1,
+                    strokeColor: isSelected ? '#f59e0b' : '#ffffff',
+                    strokeWeight: 2,
+                    scale: 10,
+                  },
+                });
+
+                marker.addListener('click', () => {
+                  markersRef.current.forEach(m => m.iw.close());
+                  infoWindow.open(map, marker);
+                  onSelectBranch(branch.id);
+                });
+
+                markersRef.current.push({ marker, iw: infoWindow, branchId: branch.id });
+              });
+
+              setMapReady(true);
+            }).catch(() => setMapError(true));
+          }, []);
+
+          useEffect(() => {
+            if (!mapInstanceRef.current) return;
+            mapInstanceRef.current.setOptions({ styles: dark ? DARK_MAP_STYLE : LIGHT_MAP_STYLE });
+          }, [dark]);
+
+          useEffect(() => {
+            if (!mapReady) return;
+            markersRef.current.forEach(({ marker, branchId }) => {
+              const isSelected = selectedBranch === branchId;
+              marker.setIcon({
+                path: window.google.maps.SymbolPath.CIRCLE,
+                fillColor: isSelected ? '#f59e0b' : '#0ea5e9',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 2,
+                scale: isSelected ? 13 : 10,
+              });
+            });
+          }, [selectedBranch, mapReady]);
+
+          if (mapError) return (
+            <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, color: theme.textMuted, fontSize: 13 }}>
+              <Icon name="globe" size={32} color={theme.border} />
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontWeight: 500, color: theme.text, marginBottom: 4 }}>Map unavailable</div>
+                <div style={{ fontSize: 12 }}>Add your Google Maps API key to enable</div>
+              </div>
+            </div>
+          );
+
+          return (
+            <div style={{ position: "relative", height: "100%" }}>
+              <div ref={mapRef} style={{ width: "100%", height: "100%", borderRadius: 12 }} />
+              {!mapReady && (
+                <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: theme.surface2, borderRadius: 12 }}>
+                  <div style={{ fontSize: 13, color: theme.textMuted }}>Loading map…</div>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        // ─── DASHBOARD PAGE ───────────────────────────────────────────────────────────
+        function DashboardPage() {
+          const theme = React.useContext(ThemeCtx);
+          const { stock, executeTransfer, transferring, activeTransfer, addNotification } = React.useContext(AppCtx);
+          const [forecastRunning, setForecastRunning] = useState(false);
+          const [forecastDone, setForecastDone] = useState(false);
+          const [selectedBranch, setSelectedBranch] = useState(null);
+
+          const totalStock = stock.reduce((sum, s) => sum + s.quantity, 0);
+          const expiringIn30 = stock.filter(s => {
+            const days = Math.ceil((new Date(s.expiry) - new Date()) / 86400000);
+            return days <= 30 && days > 0;
+          });
+          const expiringIn60 = stock.filter(s => {
+            const days = Math.ceil((new Date(s.expiry) - new Date()) / 86400000);
+            return days <= 60 && days > 0;
+          });
+          const criticalItems = expiringIn30.length;
+          const totalValue = stock.reduce((sum, s) => sum + s.quantity * s.price, 0);
+          const atRiskValue = expiringIn60.reduce((sum, s) => sum + s.quantity * s.price, 0);
+
+          const branchSummary = BRANCHES.map(b => {
+            const branchStock = stock.filter(s => s.branchId === b.id);
+            const total = branchStock.reduce((sum, s) => sum + s.quantity, 0);
+            const expiring = branchStock.filter(s => Math.ceil((new Date(s.expiry) - new Date()) / 86400000) <= 30).length;
+            return { ...b, totalUnits: total, expiringItems: expiring };
+          });
+
+          const selectedBranchData = selectedBranch ? branchSummary.find(b => b.id === selectedBranch) : null;
+
+          const runForecast = () => {
+            setForecastRunning(true);
+            setTimeout(() => {
+              setForecastRunning(false);
+              setForecastDone(true);
+              addNotification("AI Forecast complete — 5 risks identified, 3 actions recommended", "info");
+            }, 3000);
+          };
+
+          const statCards = [
+            { label: "Total Stock Units", val: totalStock.toLocaleString("en-IN"), sub: "Across 5 branches", color: theme.accent, icon: "inventory" },
+            { label: "Portfolio Value", val: `₹${(totalValue / 100000).toFixed(1)}L`, sub: "Live market valuation", color: theme.success, icon: "analytics" },
+            { label: "Expiry Alerts (30d)", val: criticalItems, sub: "Items need urgent action", color: theme.danger, icon: "alert" },
+            { label: "At-Risk Value (60d)", val: `₹${(atRiskValue / 100000).toFixed(1)}L`, sub: "Recoverable via marketplace", color: theme.warning, icon: "market" },
+          ];
+
+          const s = {
+            statsGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 16, marginBottom: "1.5rem" },
+            statCard: (color) => ({ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.25rem", borderLeft: `3px solid ${color}` }),
+            statVal: { fontSize: "1.75rem", fontWeight: 700, letterSpacing: -1 },
+            statLabel: { fontSize: 12, color: theme.textMuted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 },
+            statSub: { fontSize: 11, color: theme.textMuted, marginTop: 4 },
+            grid2: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: "1.5rem" },
+            grid3: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: "1.5rem" },
+            card: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.25rem" },
+            cardTitle: { fontWeight: 600, fontSize: 14, marginBottom: "1rem", display: "flex", justifyContent: "space-between", alignItems: "center" },
+            tagHigh: { background: "rgba(239,68,68,0.12)", color: theme.danger, padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 },
+            tagMed: { background: "rgba(245,158,11,0.12)", color: theme.warning, padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 },
+            tagLow: { background: "rgba(16,185,129,0.12)", color: theme.success, padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 },
+            transferBtn: { background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontSize: 12, fontWeight: 600 },
+            branchRow: (active) => ({ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 8px", borderBottom: `1px solid ${theme.border}`, cursor: "pointer", borderRadius: 8, background: active ? theme.accentGlow : "transparent", transition: "background 0.15s" }),
+            aiBtn: { background: forecastRunning ? "rgba(139,92,246,0.2)" : "rgba(139,92,246,0.12)", border: `1px solid rgba(139,92,246,0.3)`, color: theme.purple, borderRadius: 10, padding: "10px 20px", cursor: "pointer", fontSize: 14, fontWeight: 600, width: "100%" },
+            forecastItem: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", background: theme.surface2, borderRadius: 10, marginBottom: 8, border: `1px solid ${theme.border}` },
+          };
+
+          const urgencyTag = (u) => u === "high" ? s.tagHigh : u === "medium" ? s.tagMed : s.tagLow;
+
+          return (
+            <div>
+              <div style={s.statsGrid}>
+                {statCards.map((c, i) => (
+                  <div key={i} style={s.statCard(c.color)}>
+                    <div style={{ display: "flex", justifyContent: "flex-start", alignItems: "flex-start" }}>
+                      <div>
+                        <div style={s.statLabel}>{c.label}</div>
+                        <div style={{ ...s.statVal, color: c.color }}>{c.val}</div>
+                        <div style={s.statSub}>{c.sub}</div>
+                      </div>
+                      <div style={{ opacity: 0.4, marginLeft: "auto" }}><Icon name={c.icon} size={22} color={c.color} /></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {transferring && activeTransfer && (
+                <div style={{ background: "linear-gradient(135deg,rgba(14,165,233,0.1),rgba(99,102,241,0.1))", border: `1px solid ${theme.accent}`, borderRadius: 14, padding: "1rem 1.25rem", marginBottom: "1.5rem", display: "flex", alignItems: "center", gap: 16 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: "50%", background: theme.accent }} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>🚀 Transfer In Progress</div>
+                    <div style={{ fontSize: 12, color: theme.textMuted }}>{activeTransfer.qty} × {activeTransfer.drug} — {activeTransfer.from} → {activeTransfer.to}</div>
+                  </div>
+                  <div style={{ fontSize: 12, color: theme.accent }}>Updating inventory…</div>
+                </div>
+              )}
+
+              {/* Branch Locations Map + Branch Overview + AI Recs — 3-col grid */}
+              <div style={s.grid3}>
+                {/* Branch Overview */}
+                <div style={s.card}>
+                  <div style={s.cardTitle}>
+                    <span><Icon name="globe" size={14} color={theme.accent} /> Branch Network</span>
+                    <span style={{ fontSize: 11, color: theme.textMuted }}>Click to highlight</span>
+                  </div>
+                  {branchSummary.map((b, i) => (
+                    <div key={i} style={s.branchRow(selectedBranch === b.id)} onClick={() => setSelectedBranch(selectedBranch === b.id ? null : b.id)}>
+                      <div>
+                        <div style={{ fontWeight: 500, fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
+                          {selectedBranch === b.id && <span style={{ width: 6, height: 6, borderRadius: "50%", background: theme.accent, display: "inline-block" }} />}
+                          {b.name}
+                        </div>
+                        <div style={{ fontSize: 11, color: theme.textMuted }}>{b.city} · {b.manager}</div>
+                      </div>
+                      <div style={{ textAlign: "right" }}>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>{b.totalUnits.toLocaleString("en-IN")}</div>
+                        {b.expiringItems > 0 && <div style={{ fontSize: 11, color: theme.danger }}>{b.expiringItems} expiring</div>}
+                      </div>
+                    </div>
+                  ))}
+                  {selectedBranchData && (
+                    <div style={{ marginTop: 10, padding: "10px 12px", background: theme.accentGlow, border: `1px solid rgba(14,165,233,0.3)`, borderRadius: 10 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: theme.accent, marginBottom: 4 }}>{selectedBranchData.name} — Selected</div>
+                      <div style={{ fontSize: 12, color: theme.textMuted }}>{selectedBranchData.totalUnits.toLocaleString('en-IN')} total units · {selectedBranchData.expiringItems} expiring soon</div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Branch Locations Map */}
+                <div style={{ ...s.card, padding: "1.25rem" }}>
+                  <div style={s.cardTitle}>
+                    <span><Icon name="mappin" size={14} color={theme.accent} /> Branch Locations</span>
+                    <span style={{ fontSize: 11, color: theme.textMuted, background: theme.accentGlow, padding: "2px 8px", borderRadius: 6 }}>Live</span>
+                  </div>
+                  <div style={{ height: 280, borderRadius: 12, overflow: "hidden", border: `1px solid ${theme.border}` }}>
+                    <MiniMap branchSummary={branchSummary} selectedBranch={selectedBranch} onSelectBranch={setSelectedBranch} />
+                  </div>
+                </div>
+
+                {/* AI Recommendations */}
+                <div style={s.card}>
+                  <div style={s.cardTitle}>
+                    <span><Icon name="ai" size={14} color={theme.purple} /> AI Recommendations</span>
+                    <span style={{ background: "rgba(139,92,246,0.12)", color: theme.purple, padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}>LIVE</span>
+                  </div>
+                  {AI_RECOMMENDATIONS.slice(0, 3).map((rec, i) => (
+                    <div key={i} style={{ padding: "10px 0", borderBottom: i < 2 ? `1px solid ${theme.border}` : "none" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
+                        <div style={{ fontWeight: 500, fontSize: 12 }}>{rec.drug}</div>
+                        <span style={urgencyTag(rec.urgency)}>{rec.urgency.toUpperCase()}</span>
+                      </div>
+                      <div style={{ fontSize: 11, color: theme.textMuted, marginBottom: 8, lineHeight: 1.5 }}>{rec.from} → {rec.to} · {rec.qty} units · Save ₹{rec.savings.toLocaleString("en-IN")}</div>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button style={s.transferBtn} onClick={() => executeTransfer(rec)} disabled={transferring}>
+                          {transferring && activeTransfer?.id === rec.id ? "Executing…" : "Execute Transfer"}
+                        </button>
+                        <button style={{ ...s.transferBtn, background: "transparent", color: theme.textMuted, border: `1px solid ${theme.border}` }}>Details</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* AI Forecast Panel */}
+              <div style={{ ...s.card, marginBottom: "1.5rem" }}>
+                <div style={s.cardTitle}>
+                  <span><Icon name="ai" size={14} color={theme.purple} /> AI Predictive Demand Forecast Engine</span>
+                  {forecastDone && <span style={s.tagLow}>LAST RUN: JUST NOW</span>}
+                </div>
+                <button style={s.aiBtn} onClick={runForecast} disabled={forecastRunning}>
+                  {forecastRunning ? "🧠 Running ML Model — Scikit-learn forecasting 15 days ahead…" : "⚡ Run AI Forecast (7–15 Day Predictions)"}
+                </button>
+                {forecastDone && (
+                  <div style={{ marginTop: "1rem" }}>
+                    {FORECAST_DATA.map((f, i) => (
+                      <div key={i} style={s.forecastItem}>
+                        <div>
+                          <div style={{ fontWeight: 500, fontSize: 13 }}>{f.drug}</div>
+                          <div style={{ fontSize: 11, color: theme.textMuted }}>{f.branch} · {f.days}-day horizon</div>
+                        </div>
+                        <div style={{ textAlign: "center" }}>
+                          <div style={{ fontWeight: 700, fontSize: 15, color: f.risk === "Shortage" ? theme.danger : f.risk === "Expiry Waste" ? theme.warning : theme.accent }}>{f.probability}%</div>
+                          <div style={{ fontSize: 10, color: theme.textMuted }}>{f.risk}</div>
+                        </div>
+                        <div style={{ background: f.risk === "Shortage" ? "rgba(239,68,68,0.1)" : "rgba(245,158,11,0.1)", color: f.risk === "Shortage" ? theme.danger : theme.warning, padding: "4px 10px", borderRadius: 8, fontSize: 11, fontWeight: 600 }}>
+                          {f.action}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={s.card}>
+                <div style={s.cardTitle}>
+                  <span><Icon name="alert" size={14} color={theme.danger} /> Critical Expiry Alerts (Next 30 Days)</span>
+                  <span style={s.tagHigh}>{criticalItems} ITEMS</span>
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                    <thead>
+                      <tr style={{ borderBottom: `1px solid ${theme.border}` }}>
+                        {["Drug Name", "Branch", "Qty", "Expiry", "Days Left", "Value at Risk", "Action"].map(h => (
+                          <th key={h} style={{ padding: "8px 10px", textAlign: "left", color: theme.textMuted, fontWeight: 500 }}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {expiringIn30.slice(0, 8).map((item, i) => {
+                        const days = Math.ceil((new Date(item.expiry) - new Date()) / 86400000);
+                        return (
+                          <tr key={i} style={{ borderBottom: `1px solid ${theme.border}` }}>
+                            <td style={{ padding: "8px 10px", fontWeight: 500 }}>{item.drugName}</td>
+                            <td style={{ padding: "8px 10px", color: theme.textMuted }}>{item.branchName}</td>
+                            <td style={{ padding: "8px 10px" }}>{item.quantity}</td>
+                            <td style={{ padding: "8px 10px", color: theme.textMuted }}>{item.expiry}</td>
+                            <td style={{ padding: "8px 10px" }}><span style={{ color: days <= 15 ? theme.danger : theme.warning, fontWeight: 600 }}>{days}d</span></td>
+                            <td style={{ padding: "8px 10px", color: theme.danger }}>₹{(item.quantity * item.price).toLocaleString("en-IN")}</td>
+                            <td style={{ padding: "8px 10px" }}><button style={{ ...s.transferBtn, padding: "3px 10px", fontSize: 11 }}>List Market</button></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        // ─── INVENTORY PAGE ────────────────────────────────────────────────────────────
+        function InventoryPage() {
+          const theme = React.useContext(ThemeCtx);
+          const { stock, mapsBranchFilter, setMapsBranchFilter } = React.useContext(AppCtx);
+          const [search, setSearch] = useState("");
+          const [branch, setBranch] = useState(mapsBranchFilter ? String(mapsBranchFilter) : "all");
+          const [category, setCategory] = useState("all");
+          const [sortBy, setSortBy] = useState("expiry");
+          const [scanning, setScanning] = useState(false);
+
+          useEffect(() => {
+            if (mapsBranchFilter) {
+              setBranch(String(mapsBranchFilter));
+              setMapsBranchFilter(null);
+            }
+          }, []);
+
+          const categories = [...new Set(DRUGS.map(d => d.category))];
+
+          const filtered = stock
+            .filter(s => {
+              const matchSearch = s.drugName.toLowerCase().includes(search.toLowerCase()) || s.batchNo.toLowerCase().includes(search.toLowerCase());
+              const matchBranch = branch === "all" || s.branchId === parseInt(branch);
+              const matchCat = category === "all" || s.category === category;
+              return matchSearch && matchBranch && matchCat;
+            })
+            .sort((a, b) => {
+              if (sortBy === "expiry") return new Date(a.expiry) - new Date(b.expiry);
+              if (sortBy === "quantity") return b.quantity - a.quantity;
+              if (sortBy === "name") return a.drugName.localeCompare(b.drugName);
+              return 0;
+            });
+
+          const getDaysTag = (expiry) => {
+            const days = Math.ceil((new Date(expiry) - new Date()) / 86400000);
+            if (days <= 30) return { label: `${days}d`, color: theme.danger, bg: "rgba(239,68,68,0.1)" };
+            if (days <= 60) return { label: `${days}d`, color: theme.warning, bg: "rgba(245,158,11,0.1)" };
+            return { label: `${days}d`, color: theme.success, bg: "rgba(16,185,129,0.1)" };
+          };
+
+          const s = {
+            toolbar: { display: "flex", gap: 10, marginBottom: "1.25rem", flexWrap: "wrap" },
+            searchWrap: { flex: 1, minWidth: 200, position: "relative" },
+            searchInput: { width: "100%", background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 10, padding: "9px 12px 9px 36px", fontSize: 13, color: theme.text, outline: "none", boxSizing: "border-box" },
+            select: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 10, padding: "9px 12px", fontSize: 13, color: theme.text, outline: "none", cursor: "pointer" },
+            scanBtn: { background: scanning ? "rgba(16,185,129,0.1)" : theme.surface, border: `1px solid ${scanning ? theme.success : theme.border}`, borderRadius: 10, padding: "9px 14px", fontSize: 13, cursor: "pointer", color: scanning ? theme.success : theme.text, display: "flex", alignItems: "center", gap: 6 },
+            th: { padding: "10px 14px", textAlign: "left", color: theme.textMuted, fontWeight: 500, fontSize: 12, borderBottom: `1px solid ${theme.border}`, cursor: "pointer" },
+            td: { padding: "10px 14px", borderBottom: `1px solid ${theme.border}` },
+          };
+
+          return (
+            <div>
+              <div style={{ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.25rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 16 }}>Unified Inventory — All Branches</div>
+                    <div style={{ fontSize: 12, color: theme.textMuted }}>Virtual single warehouse view · {filtered.length} items shown</div>
+                  </div>
+                  <button style={{ background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 10, padding: "9px 18px", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>+ Add Stock</button>
+                </div>
+                <div style={s.toolbar}>
+                  <div style={s.searchWrap}>
+                    <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)" }}><Icon name="search" size={14} color={theme.textMuted} /></span>
+                    <input style={s.searchInput} placeholder="Search drug name, batch no…" value={search} onChange={e => setSearch(e.target.value)} />
+                  </div>
+                  <select style={s.select} value={branch} onChange={e => setBranch(e.target.value)}>
+                    <option value="all">All Branches</option>
+                    {BRANCHES.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                  <select style={s.select} value={category} onChange={e => setCategory(e.target.value)}>
+                    <option value="all">All Categories</option>
+                    {categories.map(c => <option key={c}>{c}</option>)}
+                  </select>
+                  <select style={s.select} value={sortBy} onChange={e => setSortBy(e.target.value)}>
+                    <option value="expiry">Sort: Earliest Expiry</option>
+                    <option value="quantity">Sort: High Quantity</option>
+                    <option value="name">Sort: Name A–Z</option>
+                  </select>
+                  <button style={s.scanBtn} onClick={() => { setScanning(true); setTimeout(() => setScanning(false), 3000); }}>
+                    <Icon name="scan" size={14} color={scanning ? theme.success : theme.text} />
+                    {scanning ? "Scanning…" : "Barcode Scan"}
+                  </button>
+                  <button style={{ ...s.scanBtn, border: `1px solid ${theme.border}` }}><Icon name="download" size={14} color={theme.text} /> Export CSV</button>
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                    <thead>
+                      <tr>
+                        {["Drug Name", "Category", "Branch", "Qty", "Batch", "Expiry", "Days", "Unit Price", "Value", "Status"].map(h => (
+                          <th key={h} style={s.th} onClick={() => h === "Qty" ? setSortBy("quantity") : h === "Drug Name" ? setSortBy("name") : null}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.slice(0, 50).map((item, i) => {
+                        const tag = getDaysTag(item.expiry);
+                        return (
+                          <tr key={i} style={{ background: i % 2 === 0 ? "transparent" : "rgba(14,165,233,0.02)" }}>
+                            <td style={{ ...s.td, fontWeight: 500 }}>{item.drugName}</td>
+                            <td style={{ ...s.td, color: theme.textMuted, fontSize: 12 }}>{item.category}</td>
+                            <td style={{ ...s.td, color: theme.textMuted, fontSize: 12 }}>{item.branchName}</td>
+                            <td style={{ ...s.td, fontWeight: 600 }}>{item.quantity}</td>
+                            <td style={{ ...s.td, fontFamily: "monospace", fontSize: 11, color: theme.textMuted }}>{item.batchNo}</td>
+                            <td style={s.td}>{item.expiry}</td>
+                            <td style={s.td}><span style={{ background: tag.bg, color: tag.color, padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}>{tag.label}</span></td>
+                            <td style={s.td}>₹{item.price}</td>
+                            <td style={{ ...s.td, color: theme.success }}>₹{(item.quantity * item.price).toLocaleString("en-IN")}</td>
+                            <td style={s.td}>
+                              <span style={{ background: item.quantity > item.reorderLevel ? "rgba(16,185,129,0.1)" : "rgba(239,68,68,0.1)", color: item.quantity > item.reorderLevel ? theme.success : theme.danger, padding: "2px 8px", borderRadius: 6, fontSize: 11, fontWeight: 600 }}>
+                                {item.quantity > item.reorderLevel ? "OK" : "LOW"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div style={{ fontSize: 12, color: theme.textMuted, marginTop: "1rem", textAlign: "center" }}>Showing {Math.min(50, filtered.length)} of {filtered.length} items</div>
+              </div>
+            </div>
+          );
+        }
+
+        // ─── TRANSFERS PAGE ────────────────────────────────────────────────────────────
+        function TransfersPage() {
+          const theme = React.useContext(ThemeCtx);
+          const { executeTransfer, transferring, activeTransfer } = React.useContext(AppCtx);
+          const [completed, setCompleted] = useState([]);
+
+          const handleExecute = (rec) => {
+            executeTransfer(rec);
+            setTimeout(() => setCompleted(prev => [...prev, rec.id]), 2600);
+          };
+
+          const totalSavings = AI_RECOMMENDATIONS.reduce((s, r) => s + r.savings, 0);
+
+          const s = {
+            recCard: (rec) => ({ background: theme.surface, border: `1px solid ${completed.includes(rec.id) ? theme.success : rec.urgency === "high" ? theme.danger : theme.border}`, borderRadius: 16, padding: "1.25rem", marginBottom: "1rem" }),
+            badge: (u) => ({ background: u === "high" ? "rgba(239,68,68,0.1)" : u === "medium" ? "rgba(245,158,11,0.1)" : "rgba(16,185,129,0.1)", color: u === "high" ? theme.danger : u === "medium" ? theme.warning : theme.success, padding: "3px 10px", borderRadius: 8, fontSize: 11, fontWeight: 700 }),
+            btn: { background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", cursor: "pointer", fontSize: 13, fontWeight: 600 },
+          };
+
+          return (
+            <div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16, marginBottom: "1.5rem" }}>
+                <div style={{ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 14, padding: "1.25rem", textAlign: "center" }}>
+                  <div style={{ fontSize: "1.75rem", fontWeight: 700, color: theme.accent }}>{AI_RECOMMENDATIONS.length}</div>
+                  <div style={{ fontSize: 12, color: theme.textMuted, marginTop: 4 }}>AI Recommendations Active</div>
+                </div>
+                <div style={{ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 14, padding: "1.25rem", textAlign: "center" }}>
+                  <div style={{ fontSize: "1.75rem", fontWeight: 700, color: theme.success }}>₹{(totalSavings / 1000).toFixed(0)}K</div>
+                  <div style={{ fontSize: 12, color: theme.textMuted, marginTop: 4 }}>Potential Savings via Transfers</div>
+                </div>
+                <div style={{ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 14, padding: "1.25rem", textAlign: "center" }}>
+                  <div style={{ fontSize: "1.75rem", fontWeight: 700, color: theme.warning }}>{completed.length}</div>
+                  <div style={{ fontSize: 12, color: theme.textMuted, marginTop: 4 }}>Transfers Completed</div>
+                </div>
+              </div>
+              {AI_RECOMMENDATIONS.map((rec) => (
+                <div key={rec.id} style={s.recCard(rec)}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.75rem" }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>{rec.drug}</div>
+                      <div style={{ fontSize: 12, color: theme.textMuted, marginTop: 2 }}>Qty: {rec.qty} units</div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <span style={s.badge(rec.urgency)}>{rec.urgency.toUpperCase()}</span>
+                      {completed.includes(rec.id) && <span style={{ color: theme.success, fontSize: 12, fontWeight: 600 }}>✓ DONE</span>}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: "0.75rem" }}>
+                    <div style={{ background: theme.surface2, padding: "6px 14px", borderRadius: 8, fontSize: 13, fontWeight: 500 }}>{rec.from}</div>
+                    <div style={{ color: theme.accent }}>→</div>
+                    <div style={{ background: theme.accentGlow, border: `1px solid rgba(14,165,233,0.3)`, padding: "6px 14px", borderRadius: 8, fontSize: 13, fontWeight: 500, color: theme.accent }}>{rec.to}</div>
+                    <div style={{ fontSize: 12, color: theme.textMuted, flex: 1 }}>Save <strong style={{ color: theme.success }}>₹{rec.savings.toLocaleString("en-IN")}</strong></div>
+                  </div>
+                  <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: "0.875rem", background: theme.surface2, padding: "8px 12px", borderRadius: 8, lineHeight: 1.5 }}>🧠 AI Reason: {rec.reason}</div>
+                  {!completed.includes(rec.id) && (
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button style={s.btn} onClick={() => handleExecute(rec)} disabled={transferring}>{transferring && activeTransfer?.id === rec.id ? "⚡ Transferring…" : "✓ Execute Transfer"}</button>
+                      <button style={{ ...s.btn, background: "transparent", color: theme.textMuted, border: `1px solid ${theme.border}` }}>Schedule</button>
+                      <button style={{ ...s.btn, background: "transparent", color: theme.danger, border: `1px solid rgba(239,68,68,0.3)` }}>Dismiss</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        }
+
+        // ─── MARKETPLACE PAGE ──────────────────────────────────────────────────────────
+        function MarketplacePage() {
+          const theme = React.useContext(ThemeCtx);
+          const { addNotification } = React.useContext(AppCtx);
+          const [view, setView] = useState("buy");
+          const [placingBid, setPlacingBid] = useState(null);
+
+          const placeBid = (listing) => {
+            setPlacingBid(listing.id);
+            setTimeout(() => { setPlacingBid(null); addNotification(`Bid placed on ${listing.drug} — ₹${listing.price}/unit from ${listing.seller}`, "success"); }, 1500);
+          };
+
+          const s = {
+            tabBtn: (active) => ({ padding: "9px 24px", borderRadius: 10, border: active ? `2px solid ${theme.accent}` : `1px solid ${theme.border}`, background: active ? theme.accentGlow : "transparent", color: active ? theme.accent : theme.textMuted, cursor: "pointer", fontWeight: active ? 600 : 400, fontSize: 13 }),
+            grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 16 },
+            card: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.25rem" },
+            bidBtn: { width: "100%", background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 10, padding: "10px", cursor: "pointer", fontSize: 13, fontWeight: 600, marginTop: "0.75rem" },
+          };
+
+          return (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 18 }}>Pharma B2B Marketplace</div>
+                  <div style={{ fontSize: 12, color: theme.textMuted }}>Real-time exchange · Surplus meets urgent demand</div>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button style={s.tabBtn(view === "buy")} onClick={() => setView("buy")}>Buy Surplus</button>
+                  <button style={s.tabBtn(view === "sell")} onClick={() => setView("sell")}>List for Sale</button>
+                </div>
+              </div>
+              {view === "sell" && (
+                <div style={{ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.5rem", marginBottom: "1.25rem" }}>
+                  <div style={{ fontWeight: 600, marginBottom: "1rem" }}>List Near-Expiry Stock</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 12, alignItems: "end" }}>
+                    <div>
+                      <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 4 }}>Drug</div>
+                      <select style={{ width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "9px 12px", fontSize: 13, color: theme.text, outline: "none" }}>
+                        {DRUGS.map(d => <option key={d.id}>{d.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 4 }}>Quantity</div>
+                      <input style={{ width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "9px 12px", fontSize: 13, color: theme.text, outline: "none", boxSizing: "border-box" }} placeholder="Units available" />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 4 }}>Offer Price (₹/unit)</div>
+                      <input style={{ width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "9px 12px", fontSize: 13, color: theme.text, outline: "none", boxSizing: "border-box" }} placeholder="Your asking price" />
+                    </div>
+                    <button style={{ background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 8, padding: "9px 18px", cursor: "pointer", fontWeight: 600, fontSize: 13 }}>List Now</button>
+                  </div>
+                </div>
+              )}
+              <div style={s.grid}>
+                {MARKETPLACE_LISTINGS.map((listing, i) => {
+                  const discount = Math.round((1 - listing.price / listing.mrp) * 100);
+                  const days = Math.ceil((new Date(listing.expiry) - new Date()) / 86400000);
+                  return (
+                    <div key={i} style={s.card}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.75rem" }}>
+                        <div style={{ fontWeight: 600, fontSize: 14, flex: 1 }}>{listing.drug}</div>
+                        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                          {listing.urgent && <span style={{ background: "rgba(239,68,68,0.1)", color: theme.danger, padding: "2px 8px", borderRadius: 6, fontSize: 10, fontWeight: 700 }}>URGENT</span>}
+                          {listing.verified && <span style={{ background: "rgba(16,185,129,0.1)", color: theme.success, padding: "2px 8px", borderRadius: 6, fontSize: 10, fontWeight: 700 }}>VERIFIED</span>}
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: "0.75rem" }}>{listing.seller}</div>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
+                        <div>
+                          <span style={{ fontSize: "1.4rem", fontWeight: 700, color: theme.accent }}>₹{listing.price}</span>
+                          <span style={{ fontSize: 12, color: theme.textMuted, textDecoration: "line-through", marginLeft: 6 }}>₹{listing.mrp}</span>
+                        </div>
+                        <span style={{ color: theme.success, fontWeight: 700, fontSize: 12 }}>–{discount}% OFF</span>
+                      </div>
+                      <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: "0.25rem" }}>Qty: <strong>{listing.qty} units</strong></div>
+                      <div style={{ fontSize: 12, color: days <= 30 ? theme.danger : theme.warning, marginBottom: "0.5rem" }}>Expires in {days} days</div>
+                      <div style={{ fontSize: 11, color: theme.textMuted, marginBottom: "0.75rem" }}>{listing.bids} {listing.bids === 1 ? "bid" : "bids"} active</div>
+                      <button style={s.bidBtn} onClick={() => placeBid(listing)} disabled={placingBid === listing.id}>{placingBid === listing.id ? "Placing Bid…" : "Place Bid / Buy Now"}</button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        // ─── ANALYTICS PAGE ────────────────────────────────────────────────────────────
+        function AnalyticsPage() {
+          const theme = React.useContext(ThemeCtx);
+          const { stock } = React.useContext(AppCtx);
+          const chartRef = React.useRef(null);
+          const chart2Ref = React.useRef(null);
+          const chart3Ref = React.useRef(null);
+          const [chartLoaded, setChartLoaded] = useState(false);
+
+          React.useEffect(() => {
+            const script = document.createElement("script");
+            script.src = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js";
+            script.onload = () => setChartLoaded(true);
+            document.head.appendChild(script);
+            return () => { try { document.head.removeChild(script); } catch(e){} };
+          }, []);
+
+          React.useEffect(() => {
+            if (!chartLoaded || !window.Chart) return;
+            const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr"];
+            if (chartRef.current) {
+              new window.Chart(chartRef.current, {
+                type: "line",
+                data: {
+                  labels: months,
+                  datasets: [
+                    { label: "Inventory Value (₹L)", data: [42,45,48,43,52,58,55,61,67,63], borderColor: "#0ea5e9", backgroundColor: "rgba(14,165,233,0.08)", fill: true, tension: 0.4, pointRadius: 4 },
+                    { label: "Expired Value (₹L)", data: [8,7,9,11,6,5,7,4,5,3], borderColor: theme.danger, backgroundColor: "rgba(239,68,68,0.05)", fill: true, tension: 0.4, pointRadius: 4 },
+                  ],
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.textMuted, font: { size: 12 } } } }, scales: { x: { ticks: { color: theme.textMuted }, grid: { color: "rgba(99,179,237,0.06)" } }, y: { ticks: { color: theme.textMuted }, grid: { color: "rgba(99,179,237,0.06)" } } } },
+              });
+            }
+            if (chart2Ref.current) {
+              new window.Chart(chart2Ref.current, {
+                type: "bar",
+                data: {
+                  labels: BRANCHES.map(b => b.name),
+                  datasets: [
+                    { label: "Stock Units", data: BRANCHES.map(b => stock.filter(s => s.branchId === b.id).reduce((sum, s) => sum + s.quantity, 0)), backgroundColor: "rgba(14,165,233,0.6)", borderRadius: 6 },
+                    { label: "Expiring ≤30d", data: BRANCHES.map(b => stock.filter(s => s.branchId === b.id && Math.ceil((new Date(s.expiry) - new Date()) / 86400000) <= 30).reduce((sum, s) => sum + s.quantity, 0)), backgroundColor: "rgba(239,68,68,0.6)", borderRadius: 6 },
+                  ],
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.textMuted, font: { size: 12 } } } }, scales: { x: { ticks: { color: theme.textMuted, maxRotation: 20, font: { size: 11 } }, grid: { color: "rgba(99,179,237,0.06)" } }, y: { ticks: { color: theme.textMuted }, grid: { color: "rgba(99,179,237,0.06)" } } } },
+              });
+            }
+            if (chart3Ref.current) {
+              const catData = {};
+              DRUGS.forEach(d => { catData[d.category] = (catData[d.category] || 0) + stock.filter(s => s.category === d.category).reduce((sum, s) => sum + s.quantity, 0); });
+              new window.Chart(chart3Ref.current, {
+                type: "doughnut",
+                data: {
+                  labels: Object.keys(catData),
+                  datasets: [{ data: Object.values(catData), backgroundColor: ["#0ea5e9","#10b981","#f59e0b","#ef4444","#8b5cf6","#06b6d4","#ec4899"], borderWidth: 0, hoverOffset: 6 }],
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right", labels: { color: theme.textMuted, font: { size: 11 }, padding: 12 } } } },
+              });
+            }
+          }, [chartLoaded]);
+
+          const s = {
+            card: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.25rem", marginBottom: "1.25rem" },
+            cardTitle: { fontWeight: 600, fontSize: 14, marginBottom: "1rem" },
+          };
+          const totalStockVal = stock.reduce((s, i) => s + i.quantity * i.price, 0);
+          const expiredVal = stock.filter(s => Math.ceil((new Date(s.expiry) - new Date()) / 86400000) <= 30).reduce((sum, s) => sum + s.quantity * s.price, 0);
+
+          return (
+            <div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 14, marginBottom: "1.25rem" }}>
+                {[
+                  { label: "Total Portfolio", val: `₹${(totalStockVal / 100000).toFixed(1)}L`, color: theme.accent },
+                  { label: "At-Risk (30d)", val: `₹${(expiredVal / 100000).toFixed(1)}L`, color: theme.danger },
+                  { label: "Waste Prevented", val: "₹8.4L", color: theme.success },
+                  { label: "Marketplace Revenue", val: "₹2.1L", color: theme.purple },
+                  { label: "Transfer Savings", val: "₹1.63L", color: theme.warning },
+                ].map((c, i) => (
+                  <div key={i} style={{ background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 14, padding: "1rem", textAlign: "center" }}>
+                    <div style={{ fontSize: "1.5rem", fontWeight: 700, color: c.color }}>{c.val}</div>
+                    <div style={{ fontSize: 11, color: theme.textMuted, marginTop: 4 }}>{c.label}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={s.card}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+                  <div style={s.cardTitle}>Inventory Value vs Expiry Loss Trend</div>
+                  <button style={{ background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "7px 14px", cursor: "pointer", color: theme.text, fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}><Icon name="download" size={13} color={theme.text} /> Export PDF</button>
+                </div>
+                <div style={{ position: "relative", height: 260 }}><canvas ref={chartRef} /></div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
+                <div style={s.card}>
+                  <div style={s.cardTitle}>Branch-wise Stock & Expiry Comparison</div>
+                  <div style={{ position: "relative", height: 260 }}><canvas ref={chart2Ref} /></div>
+                </div>
+                <div style={s.card}>
+                  <div style={s.cardTitle}>Category Distribution</div>
+                  <div style={{ position: "relative", height: 260 }}><canvas ref={chart3Ref} /></div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        // ─── MAPS PAGE ────────────────────────────────────────────────────────────────
+        function MapsPage() {
+          const theme = React.useContext(ThemeCtx);
+          const { dark, stock, goToInventoryForBranch } = React.useContext(AppCtx);
+          const mapRef = useRef(null);
+          const mapInstanceRef = useRef(null);
+          const markersRef = useRef([]);
+          const heatmapRef = useRef(null);
+          const searchBoxRef = useRef(null);
+          const directionsRendererRef = useRef(null);
+          const directionsServiceRef = useRef(null);
+
+          const [mapReady, setMapReady] = useState(false);
+          const [mapError, setMapError] = useState(false);
+          const [selectedBranch, setSelectedBranch] = useState(null);
+          const [showHeatmap, setShowHeatmap] = useState(false);
+          const [directionsFrom, setDirectionsFrom] = useState("");
+          const [directionsTo, setDirectionsTo] = useState("");
+          const [directionsInfo, setDirectionsInfo] = useState(null);
+          const [directionsLoading, setDirectionsLoading] = useState(false);
+          const [activeInfoWindow, setActiveInfoWindow] = useState(null);
+
+          const branchSummary = BRANCHES.map(b => {
+            const branchStock = stock.filter(s => s.branchId === b.id);
+            const total = branchStock.reduce((sum, s) => sum + s.quantity, 0);
+            const expiring = branchStock.filter(s => Math.ceil((new Date(s.expiry) - new Date()) / 86400000) <= 30).length;
+            const value = branchStock.reduce((sum, s) => sum + s.quantity * s.price, 0);
+            return { ...b, totalUnits: total, expiringItems: expiring, value };
+          });
+
+          useEffect(() => {
+            loadGoogleMaps().then(maps => {
+              if (!mapRef.current) return;
+
+              const map = new maps.Map(mapRef.current, {
+                center: { lat: 20.5937, lng: 78.9629 },
+                zoom: 5,
+                styles: dark ? DARK_MAP_STYLE : LIGHT_MAP_STYLE,
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: true,
+                zoomControl: true,
+                zoomControlOptions: { position: maps.ControlPosition.RIGHT_CENTER },
+                gestureHandling: "greedy",
+              });
+              mapInstanceRef.current = map;
+
+              // Search box
+              if (searchBoxRef.current) {
+                const searchBox = new maps.places.SearchBox(searchBoxRef.current);
+                map.addListener('bounds_changed', () => searchBox.setBounds(map.getBounds()));
+                searchBox.addListener('places_changed', () => {
+                  const places = searchBox.getPlaces();
+                  if (!places || places.length === 0) return;
+                  const bounds = new maps.LatLngBounds();
+                  places.forEach(place => { if (place.geometry?.viewport) bounds.union(place.geometry.viewport); else bounds.extend(place.geometry.location); });
+                  map.fitBounds(bounds);
+                });
+              }
+
+              // Directions
+              directionsServiceRef.current = new maps.DirectionsService();
+              const renderer = new maps.DirectionsRenderer({
+                suppressMarkers: false,
+                polylineOptions: { strokeColor: '#0ea5e9', strokeWeight: 4, strokeOpacity: 0.8 },
+              });
+              renderer.setMap(map);
+              directionsRendererRef.current = renderer;
+
+              // Heatmap
+              const heatmapData = branchSummary.map(b => ({
+                location: new maps.LatLng(b.lat, b.lng),
+                weight: b.totalUnits / 1000,
+              }));
+              const heatmap = new maps.visualization.HeatmapLayer({
+                data: heatmapData,
+                map: null,
+                radius: 80,
+                opacity: 0.7,
+                gradient: ['rgba(0,0,255,0)', 'rgba(0,255,255,1)', 'rgba(0,255,0,1)', 'rgba(255,255,0,1)', 'rgba(255,0,0,1)'],
+              });
+              heatmapRef.current = heatmap;
+
+              // Markers
+              branchSummary.forEach(branch => {
+                const stockLevel = branch.totalUnits;
+                const maxStock = Math.max(...branchSummary.map(b => b.totalUnits));
+                const stockRatio = stockLevel / maxStock;
+                const markerColor = stockRatio > 0.7 ? '#10b981' : stockRatio > 0.4 ? '#f59e0b' : '#ef4444';
+
+                const marker = new maps.Marker({
+                  map,
+                  position: { lat: branch.lat, lng: branch.lng },
+                  title: branch.name,
+                  icon: {
+                    path: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z',
+                    fillColor: markerColor,
+                    fillOpacity: 1,
+                    strokeColor: '#ffffff',
+                    strokeWeight: 1.5,
+                    scale: 1.8,
+                    anchor: new maps.Point(12, 22),
+                  },
+                  animation: maps.Animation.DROP,
+                });
+
+                const infoContent = `
+                  <div style="font-family:'Sora',sans-serif;padding:8px;min-width:240px;background:${dark ? '#111827' : '#fff'};color:${dark ? '#e2e8f0' : '#1a202c'};border-radius:8px;">
+                    <div style="font-weight:700;font-size:15px;color:#0ea5e9;margin-bottom:4px;">${branch.name}</div>
+                    <div style="font-size:12px;color:#64748b;margin-bottom:10px;">${branch.city} · ${branch.manager}</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                      <div style="background:rgba(14,165,233,0.1);padding:6px 10px;border-radius:8px;text-align:center;">
+                        <div style="font-weight:700;font-size:14px;color:#0ea5e9;">${branch.totalUnits.toLocaleString('en-IN')}</div>
+                        <div style="font-size:10px;color:#64748b;">Total Units</div>
+                      </div>
+                      <div style="background:rgba(${branch.expiringItems > 0 ? '239,68,68' : '16,185,129'},0.1);padding:6px 10px;border-radius:8px;text-align:center;">
+                        <div style="font-weight:700;font-size:14px;color:${branch.expiringItems > 0 ? '#ef4444' : '#10b981'};">${branch.expiringItems}</div>
+                        <div style="font-size:10px;color:#64748b;">Expiring (30d)</div>
+                      </div>
+                    </div>
+                    <div style="font-size:12px;color:#64748b;margin-bottom:8px;">Portfolio: <strong style="color:${dark ? '#e2e8f0' : '#1a202c'};">₹${(branch.value/100000).toFixed(1)}L</strong></div>
+                    <button onclick="window.__pharmaGoInventory__(${branch.id})" style="width:100%;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:none;border-radius:8px;padding:8px;cursor:pointer;font-size:12px;font-weight:600;font-family:'Sora',sans-serif;">View Branch Inventory →</button>
+                  </div>
+                `;
+
+                const infoWindow = new maps.InfoWindow({ content: infoContent, maxWidth: 280 });
+
+                marker.addListener('click', () => {
+                  if (activeInfoWindow) activeInfoWindow.close();
+                  infoWindow.open(map, marker);
+                  setActiveInfoWindow(infoWindow);
+                  setSelectedBranch(branch.id);
+                  map.panTo({ lat: branch.lat, lng: branch.lng });
+                  map.setZoom(12);
+                });
+
+                markersRef.current.push({ marker, iw: infoWindow, branchId: branch.id });
+              });
+
+              setMapReady(true);
+            }).catch(() => setMapError(true));
+
+            window.__pharmaGoInventory__ = (branchId) => goToInventoryForBranch(branchId);
+
+            return () => { delete window.__pharmaGoInventory__; };
+          }, []);
+
+          useEffect(() => {
+            if (!mapInstanceRef.current) return;
+            mapInstanceRef.current.setOptions({ styles: dark ? DARK_MAP_STYLE : LIGHT_MAP_STYLE });
+          }, [dark]);
+
+          useEffect(() => {
+            if (!heatmapRef.current) return;
+            heatmapRef.current.setMap(showHeatmap ? mapInstanceRef.current : null);
+          }, [showHeatmap]);
+
+          const handleDirections = () => {
+            if (!directionsFrom || !directionsTo || !directionsServiceRef.current) return;
+            setDirectionsLoading(true);
+            setDirectionsInfo(null);
+
+            const fromBranch = BRANCHES.find(b => b.name === directionsFrom || b.city === directionsFrom);
+            const toBranch = BRANCHES.find(b => b.name === directionsTo || b.city === directionsTo);
+
+            if (!fromBranch || !toBranch) { setDirectionsLoading(false); return; }
+
+            directionsServiceRef.current.route({
+              origin: { lat: fromBranch.lat, lng: fromBranch.lng },
+              destination: { lat: toBranch.lat, lng: toBranch.lng },
+              travelMode: window.google.maps.TravelMode.DRIVING,
+            }, (result, status) => {
+              setDirectionsLoading(false);
+              if (status === 'OK') {
+                directionsRendererRef.current.setDirections(result);
+                const leg = result.routes[0].legs[0];
+                setDirectionsInfo({ distance: leg.distance.text, duration: leg.duration.text, from: fromBranch.name, to: toBranch.name });
+                mapInstanceRef.current.setZoom(6);
+              }
+            });
+          };
+
+          const clearDirections = () => {
+            if (directionsRendererRef.current) directionsRendererRef.current.setDirections({ routes: [] });
+            setDirectionsInfo(null);
+            setDirectionsFrom("");
+            setDirectionsTo("");
+          };
+
+          const handleBranchCardClick = (branch) => {
+            setSelectedBranch(branch.id);
+            if (mapInstanceRef.current) {
+              mapInstanceRef.current.panTo({ lat: branch.lat, lng: branch.lng });
+              mapInstanceRef.current.setZoom(12);
+            }
+            const found = markersRef.current.find(m => m.branchId === branch.id);
+            if (found) {
+              markersRef.current.forEach(m => m.iw.close());
+              found.iw.open(mapInstanceRef.current, found.marker);
+              setActiveInfoWindow(found.iw);
+            }
+          };
+
+          if (mapError) return (
+            <div style={{ padding: "1.5rem", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: 400, gap: 16, color: theme.textMuted }}>
+              <Icon name="globe" size={48} color={theme.border} />
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontWeight: 600, fontSize: 16, color: theme.text, marginBottom: 8 }}>Google Maps unavailable</div>
+                <div style={{ fontSize: 13, maxWidth: 400, lineHeight: 1.6 }}>Replace <code style={{ background: theme.surface2, padding: "2px 6px", borderRadius: 4, fontSize: 12 }}>YOUR_GOOGLE_MAPS_API_KEY</code> with a valid API key with Maps JS, Places, and Visualization libraries enabled.</div>
+              </div>
+            </div>
+          );
+
+          return (
+            <div style={{ display: "flex", height: "calc(100vh - 65px)", overflow: "hidden" }}>
+              {/* Sidebar Panel */}
+              <div style={{ width: 300, background: theme.surface, borderRight: `1px solid ${theme.border}`, display: "flex", flexDirection: "column", overflowY: "auto", flexShrink: 0 }}>
+                {/* Search */}
+                <div style={{ padding: "1rem", borderBottom: `1px solid ${theme.border}` }}>
+                  <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
+                    <Icon name="globe" size={16} color={theme.accent} /> Branch Geo-Intelligence
+                  </div>
+                  <input
+                    ref={searchBoxRef}
+                    className={`pharma-searchbox${dark ? '' : ' pharma-searchbox-light'}`}
+                    placeholder="Search cities, areas…"
+                    style={{ width: "100%", marginLeft: 0, boxSizing: "border-box" }}
+                  />
+                </div>
+
+                {/* Map Controls */}
+                <div style={{ padding: "0.875rem 1rem", borderBottom: `1px solid ${theme.border}` }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: theme.textMuted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>Map Layers</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontSize: 13 }}>
+                      <div style={{ position: "relative" }}>
+                        <input type="checkbox" checked={showHeatmap} onChange={e => setShowHeatmap(e.target.checked)} style={{ opacity: 0, position: "absolute" }} />
+                        <div style={{ width: 36, height: 20, borderRadius: 10, background: showHeatmap ? theme.accent : "rgba(99,179,237,0.15)", transition: "background 0.2s", border: `1px solid ${theme.border}`, cursor: "pointer" }}>
+                          <div style={{ width: 14, height: 14, borderRadius: "50%", background: "#fff", position: "absolute", top: 3, left: showHeatmap ? 19 : 3, transition: "left 0.2s" }} />
+                        </div>
+                      </div>
+                      <Icon name="layers" size={14} color={theme.textMuted} />
+                      Stock Heatmap Overlay
+                    </label>
+                  </div>
+                </div>
+
+                {/* Branch Cards */}
+                <div style={{ padding: "0.875rem 1rem", borderBottom: `1px solid ${theme.border}` }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: theme.textMuted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10 }}>All Branches</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {branchSummary.map(branch => (
+                      <div key={branch.id}
+                        onClick={() => handleBranchCardClick(branch)}
+                        style={{ padding: "10px 12px", borderRadius: 10, border: `1px solid ${selectedBranch === branch.id ? theme.accent : theme.border}`, background: selectedBranch === branch.id ? theme.accentGlow : theme.surface2, cursor: "pointer", transition: "all 0.15s" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: 13, color: selectedBranch === branch.id ? theme.accent : theme.text }}>{branch.name}</div>
+                            <div style={{ fontSize: 11, color: theme.textMuted }}>{branch.city}</div>
+                          </div>
+                          <Icon name="mappin" size={14} color={selectedBranch === branch.id ? theme.accent : theme.textMuted} />
+                        </div>
+                        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                          <span style={{ fontSize: 11, background: "rgba(14,165,233,0.1)", color: theme.accent, padding: "2px 8px", borderRadius: 6, fontWeight: 600 }}>{branch.totalUnits.toLocaleString('en-IN')} units</span>
+                          {branch.expiringItems > 0 && <span style={{ fontSize: 11, background: "rgba(239,68,68,0.1)", color: theme.danger, padding: "2px 8px", borderRadius: 6, fontWeight: 600 }}>{branch.expiringItems} exp</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Directions */}
+                <div style={{ padding: "0.875rem 1rem" }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: theme.textMuted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+                    <Icon name="navigation" size={12} color={theme.textMuted} /> Directions
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <select
+                      value={directionsFrom}
+                      onChange={e => setDirectionsFrom(e.target.value)}
+                      style={{ width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "8px 10px", fontSize: 12, color: theme.text, outline: "none" }}>
+                      <option value="">From branch…</option>
+                      {BRANCHES.map(b => <option key={b.id} value={b.name}>{b.name}, {b.city}</option>)}
+                    </select>
+                    <select
+                      value={directionsTo}
+                      onChange={e => setDirectionsTo(e.target.value)}
+                      style={{ width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 8, padding: "8px 10px", fontSize: 12, color: theme.text, outline: "none" }}>
+                      <option value="">To branch…</option>
+                      {BRANCHES.map(b => <option key={b.id} value={b.name}>{b.name}, {b.city}</option>)}
+                    </select>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={handleDirections} disabled={!directionsFrom || !directionsTo || directionsLoading}
+                        style={{ flex: 1, background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 8, padding: "8px", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>
+                        {directionsLoading ? "Routing…" : "Get Route"}
+                      </button>
+                      {directionsInfo && <button onClick={clearDirections} style={{ background: "transparent", border: `1px solid ${theme.border}`, borderRadius: 8, padding: "8px 10px", cursor: "pointer", color: theme.textMuted, fontSize: 12 }}>Clear</button>}
+                    </div>
+                    {directionsInfo && (
+                      <div style={{ background: theme.accentGlow, border: `1px solid rgba(14,165,233,0.3)`, borderRadius: 8, padding: "10px 12px", fontSize: 12 }}>
+                        <div style={{ fontWeight: 600, color: theme.accent, marginBottom: 4 }}>{directionsInfo.from} → {directionsInfo.to}</div>
+                        <div style={{ color: theme.text }}>Distance: <strong>{directionsInfo.distance}</strong></div>
+                        <div style={{ color: theme.text }}>Drive time: <strong>{directionsInfo.duration}</strong></div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Map Container */}
+              <div style={{ flex: 1, position: "relative" }}>
+                <div ref={mapRef} style={{ width: "100%", height: "100%" }} />
+                {!mapReady && (
+                  <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: theme.bg, gap: 16 }}>
+                    <div style={{ width: 40, height: 40, borderRadius: "50%", border: `3px solid ${theme.border}`, borderTopColor: theme.accent, animation: "spin 1s linear infinite" }} />
+                    <div style={{ fontSize: 13, color: theme.textMuted }}>Loading Google Maps…</div>
+                  </div>
+                )}
+                {/* Legend */}
+                {mapReady && (
+                  <div style={{ position: "absolute", bottom: 24, left: 16, background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 10, padding: "10px 14px", fontSize: 11, boxShadow: "0 4px 20px rgba(0,0,0,0.2)" }}>
+                    <div style={{ fontWeight: 600, marginBottom: 8, color: theme.text }}>Stock Level</div>
+                    {[{ color: '#10b981', label: 'High (>70%)' }, { color: '#f59e0b', label: 'Medium (40–70%)' }, { color: '#ef4444', label: 'Low (<40%)' }].map(item => (
+                      <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                        <div style={{ width: 10, height: 10, borderRadius: "50%", background: item.color }} />
+                        <span style={{ color: theme.textMuted }}>{item.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <style>{`
+                @keyframes spin { to { transform: rotate(360deg); } }
+              `}</style>
+            </div>
+          );
+        }
+
+        // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
+        function VendorsPage() {
+          const theme = React.useContext(ThemeCtx);
+          const s = {
+            card: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.25rem" },
+            th: { padding: "10px 14px", textAlign: "left", color: theme.textMuted, fontWeight: 500, fontSize: 12, borderBottom: `1px solid ${theme.border}` },
+            td: { padding: "12px 14px", borderBottom: `1px solid ${theme.border}`, fontSize: 13 },
+          };
+          const complianceColor = { "AAA": theme.success, "AA+": theme.success, "AA": theme.accent, "A+": theme.warning };
+          return (
+            <div style={s.card}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 16 }}>Vendor Performance Tracking</div>
+                  <div style={{ fontSize: 12, color: theme.textMuted }}>CDSCO compliance · Delivery accountability · Quality ratings</div>
+                </div>
+                <button style={{ background: "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 10, padding: "9px 18px", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>+ Onboard Vendor</button>
+              </div>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr>{["Vendor", "Rating", "On-Time %", "Total Orders", "Compliance", "Last Audit", "Status"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {VENDORS.map((v, i) => (
+                    <tr key={i}>
+                      <td style={{ ...s.td, fontWeight: 600 }}>{v.name}</td>
+                      <td style={s.td}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                          <span style={{ color: theme.warning }}>{"★".repeat(Math.round(v.rating))}</span>
+                          <span style={{ color: theme.textMuted, fontSize: 12 }}>{v.rating}</span>
+                        </div>
+                      </td>
+                      <td style={s.td}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <div style={{ flex: 1, height: 6, background: "rgba(14,165,233,0.1)", borderRadius: 3 }}>
+                            <div style={{ width: `${v.onTime}%`, height: "100%", background: v.onTime >= 90 ? theme.success : theme.warning, borderRadius: 3 }} />
+                          </div>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: v.onTime >= 90 ? theme.success : theme.warning }}>{v.onTime}%</span>
+                        </div>
+                      </td>
+                      <td style={s.td}>{v.orders}</td>
+                      <td style={s.td}><span style={{ background: `${complianceColor[v.compliance]}22`, color: complianceColor[v.compliance], padding: "3px 10px", borderRadius: 8, fontWeight: 700, fontSize: 12 }}>{v.compliance}</span></td>
+                      <td style={{ ...s.td, color: theme.textMuted }}>{v.lastAudit}</td>
+                      <td style={s.td}><span style={{ background: "rgba(16,185,129,0.1)", color: theme.success, padding: "3px 10px", borderRadius: 8, fontSize: 12, fontWeight: 600 }}>Active</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+
+        // ─── SETTINGS PAGE ─────────────────────────────────────────────────────────────
+        function SettingsPage() {
+          const theme = React.useContext(ThemeCtx);
+          const { dark, setDark, user } = React.useContext(AppCtx);
+          const [saved, setSaved] = useState(false);
+          const [notifOn, setNotifOn] = useState(true);
+          const [pwm, setPwm] = useState(false);
+          const [auditLog, setAuditLog] = useState(true);
+          const save = () => { setSaved(true); setTimeout(() => setSaved(false), 2000); };
+          const s = {
+            card: { background: theme.surface, border: `1px solid ${theme.border}`, borderRadius: 16, padding: "1.5rem", marginBottom: "1.25rem" },
+            label: { fontSize: 12, color: theme.textMuted, fontWeight: 500, marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.5 },
+            input: { width: "100%", background: theme.surface2, border: `1px solid ${theme.border}`, borderRadius: 10, padding: "10px 14px", fontSize: 13, color: theme.text, outline: "none", boxSizing: "border-box" },
+            toggle: (on) => ({ width: 44, height: 24, borderRadius: 12, background: on ? theme.accent : "rgba(99,179,237,0.15)", border: "none", cursor: "pointer", position: "relative", transition: "background 0.2s" }),
+            toggleDot: (on) => ({ position: "absolute", top: 3, left: on ? 22 : 3, width: 18, height: 18, borderRadius: "50%", background: "#fff", transition: "left 0.2s" }),
+            row: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: `1px solid ${theme.border}` },
+          };
+          return (
+            <div>
+              <div style={s.card}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: "1.25rem" }}>Account Settings</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  {[["Full Name", user?.name || "Dr. Rajan Mehta"], ["Email", user?.email || "admin@pharmachain.in"], ["Organization", "PharmaChain Demo Corp"], ["License No.", "CDSCO-DL-2023-0419"]].map(([label, val]) => (
+                    <div key={label}>
+                      <div style={s.label}>{label}</div>
+                      <input style={s.input} defaultValue={val} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={s.card}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: "1.25rem" }}>Preferences</div>
+                {[["Dark Mode", dark, setDark], ["Real-time Notifications", notifOn, setNotifOn], ["PWA Offline Mode", pwm, setPwm], ["CDSCO Audit Logging", auditLog, setAuditLog]].map(([label, val, setter]) => (
+                  <div key={label} style={s.row}>
+                    <div style={{ fontSize: 14 }}>{label}</div>
+                    <button style={s.toggle(val)} onClick={() => setter(!val)}>
+                      <div style={s.toggleDot(val)} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div style={s.card}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: "1.25rem" }}>Security & Compliance</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: "1.25rem" }}>
+                  {["OAuth 2.0 (Google)", "DigiLocker KYC", "Cloudflare WAF", "CDSCO Compliant"].map(item => (
+                    <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, background: theme.surface2, padding: "10px 14px", borderRadius: 10, border: `1px solid ${theme.border}` }}>
+                      <Icon name="check" size={14} color={theme.success} /><span style={{ fontSize: 13 }}>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <button onClick={save} style={{ background: saved ? theme.success : "linear-gradient(135deg,#0ea5e9,#6366f1)", color: "#fff", border: "none", borderRadius: 10, padding: "10px 28px", cursor: "pointer", fontSize: 14, fontWeight: 600 }}>{saved ? "✓ Saved!" : "Save Changes"}</button>
+            </div>
+          );
+        }
+
+        ReactDOM.render(<PharmaChain />, document.getElementById('root'));
+    </script>
+</body>
+</html>
